@@ -13,6 +13,7 @@ Features:
     - Fresh and guarded resume execution.
     - Persistent experiment configuration.
     - Run status and failure tracking.
+    - Stage-aware experiment recovery.
     - Evaluation using the best saved checkpoint.
     - Run-specific evaluation and visualization artifacts.
 """
@@ -29,7 +30,14 @@ import tensorflow as tf
 import config
 
 from utils.dataset_builder import load_datasets
-from utils.training import train_model
+
+from utils.training import (
+    train_model,
+    _get_training_log_path,
+    _load_complete_training_history,
+    _validate_training_history,
+)
+
 from utils.evaluation import evaluate_model
 
 from utils.visualization import (
@@ -335,12 +343,33 @@ def run_experiment(
     Steps:
         1. Validate run identity and execution mode.
         2. Prepare persistent run metadata.
-        3. Load datasets.
-        4. Train or resume training.
-        5. Load the best saved checkpoint.
-        6. Evaluate on the independent test dataset.
-        7. Generate run-specific visualizations.
-        8. Persist final metrics and completion status.
+        3. Determine the recovery stage.
+        4. Load datasets.
+        5. Train, resume training, or reconstruct history.
+        6. Load the best saved checkpoint.
+        7. Evaluate on the independent test dataset.
+        8. Generate run-specific visualizations.
+        9. Persist final metrics and completion status.
+
+    Recovery behavior:
+        initialization:
+            Load datasets and start training fresh.
+
+        dataset_loading:
+            Retry dataset loading and start training fresh.
+
+        training:
+            Resume training using BackupAndRestore.
+
+        checkpoint_loading:
+            Skip training and load the best checkpoint.
+
+        evaluation:
+            Skip training and repeat evaluation.
+
+        visualization:
+            Skip training, repeat evaluation and regenerate
+            visualizations.
 
     Returns:
         dict: Evaluation metrics and execution times.
@@ -368,8 +397,9 @@ def run_experiment(
     status_data = None
 
     try:
+
         # =================================================
-        # 1. Prepare Metadata
+        # 1. Prepare Metadata and Determine Recovery Stage
         # =================================================
 
         print("\n[1/5] Preparing run metadata...")
@@ -381,13 +411,63 @@ def run_experiment(
             resume,
         )
 
-        _update_run_status(
-            metadata_dir,
-            status_data,
-            status="running",
-            current_stage="dataset_loading",
-            error=None,
+        saved_stage = status_data.get(
+            "current_stage",
+            "initialization",
         )
+
+        valid_stages = {
+            "initialization",
+            "dataset_loading",
+            "training",
+            "checkpoint_loading",
+            "evaluation",
+            "visualization",
+        }
+
+        if resume and saved_stage not in valid_stages:
+            raise ValueError(
+                "Cannot resume from an unknown or terminal stage: "
+                f"{saved_stage!r}"
+            )
+
+        # Determine whether training is required.
+        training_required = (
+            not resume
+            or saved_stage in {
+                "initialization",
+                "dataset_loading",
+                "training",
+            }
+        )
+
+        # Only a run interrupted during training should use
+        # the existing BackupAndRestore recovery mechanism.
+        resume_training = (
+            resume and saved_stage == "training"
+        )
+
+        # For post-training recovery, preserve the saved stage
+        # while loading datasets. If loading fails, the next
+        # recovery attempt will still know training is complete.
+        if training_required:
+
+            _update_run_status(
+                metadata_dir,
+                status_data,
+                status="running",
+                current_stage="dataset_loading",
+                error=None,
+            )
+
+        else:
+
+            _update_run_status(
+                metadata_dir,
+                status_data,
+                status="running",
+                error=None,
+            )
 
         # =================================================
         # 2. Load Datasets
@@ -416,45 +496,108 @@ def run_experiment(
             )
 
         print(f"Classes: {class_names}")
-        print(f"Dataset loading time: {dataset_time:.2f} seconds")
-
-        _update_run_status(
-            metadata_dir,
-            status_data,
-            current_stage="training",
+        print(
+            f"Dataset loading time: {dataset_time:.2f} seconds"
         )
 
         # =================================================
-        # 3. Train Model
+        # 3. Train, Resume, or Reconstruct Training History
         # =================================================
 
-        print("\n[3/5] Training model...")
+        if training_required:
 
-        training_start = time.perf_counter()
+            print("\n[3/5] Training model...")
 
-        history = train_model(
-            model=model,
-            train_ds=train_ds,
-            val_ds=val_ds,
-            model_name=model_name,
-            preprocessing_name=preprocessing_name,
-            run_id=run_id,
-            resume=resume,
-        )
+            _update_run_status(
+                metadata_dir,
+                status_data,
+                current_stage="training",
+            )
 
-        training_time = time.perf_counter() - training_start
+            training_start = time.perf_counter()
 
-        print(f"Training time: {training_time:.2f} seconds")
+            history = train_model(
+                model=model,
+                train_ds=train_ds,
+                val_ds=val_ds,
+                model_name=model_name,
+                preprocessing_name=preprocessing_name,
+                run_id=run_id,
+                resume=resume_training,
+            )
+
+            training_time = (
+                time.perf_counter() - training_start
+            )
+
+            print(
+                f"Training time: {training_time:.2f} seconds"
+            )
+
+            # Training has successfully returned.
+            # Persist its completion stage and duration.
+            _update_run_status(
+                metadata_dir,
+                status_data,
+                current_stage="checkpoint_loading",
+                training_time_seconds=round(
+                    training_time,
+                    3,
+                ),
+            )
+
+        else:
+
+            print(
+                "\n[3/5] Training already completed. "
+                "Reconstructing history; skipping training..."
+            )
+
+            log_path = _get_training_log_path(
+                model_name=model_name,
+                preprocessing_name=preprocessing_name,
+                run_id=run_id,
+            )
+
+            history = _load_complete_training_history(
+                log_path
+            )
+
+            _validate_training_history(
+                history,
+                model_name,
+            )
+
+            training_time = float(
+                status_data.get(
+                    "training_time_seconds",
+                    0.0,
+                )
+            )
+
+            if training_time < 0:
+                raise ValueError(
+                    "Stored training time cannot be negative."
+                )
+
+            print(
+                f"Recovered completed epochs: {len(history.epoch)}"
+            )
+
+            print(
+                f"Recorded training time: {training_time:.2f} seconds"
+            )
+
+            # Repeat post-training stages from checkpoint loading.
+            _update_run_status(
+                metadata_dir,
+                status_data,
+                current_stage="checkpoint_loading",
+            )
 
         # =================================================
         # 4. Load Best Checkpoint and Evaluate
         # =================================================
-
-        _update_run_status(
-            metadata_dir,
-            status_data,
-            current_stage="checkpoint_loading",
-        )
 
         checkpoint_path = _get_best_checkpoint_path(
             model_name,
@@ -462,9 +605,16 @@ def run_experiment(
             run_id,
         )
 
-        best_model = _load_best_checkpoint(checkpoint_path)
+        print("\nLoading best checkpoint...")
 
-        print("\n[4/5] Evaluating best checkpoint on test dataset...")
+        best_model = _load_best_checkpoint(
+            checkpoint_path
+        )
+
+        print(
+            "\n[4/5] Evaluating best checkpoint "
+            "on test dataset..."
+        )
 
         _update_run_status(
             metadata_dir,
@@ -483,7 +633,9 @@ def run_experiment(
             run_id=run_id,
         )
 
-        evaluation_time = time.perf_counter() - evaluation_start
+        evaluation_time = (
+            time.perf_counter() - evaluation_start
+        )
 
         if not isinstance(metrics, dict):
             raise TypeError(
@@ -495,7 +647,9 @@ def run_experiment(
                 "evaluate_model() did not return a confusion matrix."
             )
 
-        print(f"Evaluation time: {evaluation_time:.2f} seconds")
+        print(
+            f"Evaluation time: {evaluation_time:.2f} seconds"
+        )
 
         # =================================================
         # 5. Generate Visualizations
@@ -546,26 +700,33 @@ def run_experiment(
         metrics["random_seed"] = int(config.RANDOM_SEED)
 
         metrics["dataset_loading_time_seconds"] = round(
-            dataset_time, 3
+            dataset_time,
+            3,
         )
 
         metrics["training_time_seconds"] = round(
-            training_time, 3
+            training_time,
+            3,
         )
 
         metrics["evaluation_time_seconds"] = round(
-            evaluation_time, 3
+            evaluation_time,
+            3,
         )
 
         metrics["visualization_time_seconds"] = round(
-            visualization_time, 3
+            visualization_time,
+            3,
         )
 
         metrics["total_experiment_time_seconds"] = round(
-            total_time, 3
+            total_time,
+            3,
         )
 
-        metrics["checkpoint_path"] = str(checkpoint_path)
+        metrics["checkpoint_path"] = str(
+            checkpoint_path
+        )
 
         # =================================================
         # 7. Persist Final Status
@@ -578,7 +739,10 @@ def run_experiment(
             current_stage="completed",
             completed_at=datetime.now(timezone.utc).isoformat(),
             error=None,
-            total_experiment_time_seconds=round(total_time, 3),
+            total_experiment_time_seconds=round(
+                total_time,
+                3,
+            ),
         )
 
         print("\n" + "=" * 70)
@@ -595,8 +759,11 @@ def run_experiment(
         return metrics
 
     except Exception as error:
+
         if metadata_dir is not None and status_data is not None:
+
             try:
+
                 _update_run_status(
                     metadata_dir,
                     status_data,
@@ -612,6 +779,7 @@ def run_experiment(
                 )
 
             except Exception as metadata_error:
+
                 print(
                     "WARNING: Could not persist failure status: "
                     f"{metadata_error}"
@@ -620,7 +788,11 @@ def run_experiment(
         print("\n" + "=" * 70)
         print("EXPERIMENT FAILED")
         print("=" * 70)
+
         print(f"Run ID: {run_id}")
-        print(f"Error : {type(error).__name__}: {error}")
+
+        print(
+            f"Error : {type(error).__name__}: {error}"
+        )
 
         raise

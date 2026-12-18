@@ -380,7 +380,7 @@ def get_callbacks(
         monitor="val_loss",
         patience=config.EARLY_STOPPING_PATIENCE,
         mode="min",
-        restore_best_weights=True,
+        restore_best_weights=False,
         verbose=1,
     )
 
