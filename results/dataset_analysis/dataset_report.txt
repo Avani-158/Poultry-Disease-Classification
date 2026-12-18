@@ -1,0 +1,57 @@
+===========================================================================
+POULTRY DISEASE DATASET REPORT
+===========================================================================
+
+Generated On       : 2026-12-18 04:08:26
+
+===========================================================================
+DATASET OVERVIEW
+===========================================================================
+Number of Classes  : 4
+Total Images       : 510,677
+Training Images    : 400,000 (78.33%)
+Validation Images  : 40,000 (7.83%)
+Testing Images     : 70,677 (13.84%)
+
+===========================================================================
+CLASS DISTRIBUTION
+===========================================================================
+Coccidiosis: 128,752 images (25.21%)
+Healthy: 127,412 images (24.95%)
+New Castle Disease: 125,888 images (24.65%)
+Salmonella: 128,625 images (25.19%)
+
+===========================================================================
+CLASS IMBALANCE ANALYSIS
+===========================================================================
+Largest Class Count  : 128,752
+Smallest Class Count : 125,888
+Imbalance Ratio      : 1.02:1
+Note: Imbalance ratio is calculated using total images per class.
+
+===========================================================================
+IMAGES PER CLASS AND SPLIT
+===========================================================================
+                     Train Validation   Test   Total
+Coccidiosis        100,000     10,000 18,752 128,752
+Healthy            100,000     10,000 17,412 127,412
+New Castle Disease 100,000     10,000 15,888 125,888
+Salmonella         100,000     10,000 18,625 128,625
+
+===========================================================================
+EXPECTED ANALYSIS OUTPUTS
+===========================================================================
+- dataset_summary.csv
+- dataset_report.txt
+- class_distribution.png
+- image_resolution_distribution.png
+- image_formats.png
+- sample_images_train.png
+- sample_images_validation.png
+- sample_images_test.png
+- image_resolution.csv
+- image_formats.csv
+
+===========================================================================
+END OF REPORT
+===========================================================================

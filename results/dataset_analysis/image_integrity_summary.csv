@@ -1,0 +1,13 @@
+Split,Class,Total_Files,Valid_Images,Corrupt_Images
+Train,Coccidiosis,100000,100000,0
+Train,Healthy,100000,100000,0
+Train,New Castle Disease,100000,100000,0
+Train,Salmonella,100000,100000,0
+Validation,Coccidiosis,10000,10000,0
+Validation,Healthy,10000,10000,0
+Validation,New Castle Disease,10000,10000,0
+Validation,Salmonella,10000,10000,0
+Test,Coccidiosis,18752,18752,0
+Test,Healthy,17412,17412,0
+Test,New Castle Disease,15888,15888,0
+Test,Salmonella,18625,18625,0

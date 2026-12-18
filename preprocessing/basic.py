@@ -1,40 +1,42 @@
+
 """
 =========================================================
 Basic Preprocessing Pipeline
 ---------------------------------------------------------
 Project : Comparative Analysis of Deep Learning Models
 
-Pipeline
+Pipeline:
+    1. Preserve the decoded and resized RGB image.
 
-Resize
-↓
-
-Rescale (1/255)
+Image resizing is handled by dataset_builder.py.
+Architecture-specific normalization is handled separately.
 =========================================================
 """
 
 import tensorflow as tf
 
-from config import IMAGE_SIZE
-
 
 def get_preprocessing_pipeline():
     """
-    Returns the preprocessing pipeline for
-    the Basic experiment.
+    Return the basic preprocessing pipeline.
+
+    The basic pipeline performs no additional image
+    transformations. It provides the common baseline
+    against which enhanced and advanced preprocessing
+    are compared.
+
+    Returns:
+        tf.keras.Sequential: Identity preprocessing pipeline.
     """
 
-    pipeline = tf.keras.Sequential([
-
-        tf.keras.layers.Resizing(
-            IMAGE_SIZE[0],
-            IMAGE_SIZE[1]
-        ),
-
-        tf.keras.layers.Rescaling(
-            1.0 / 255
-        )
-
-    ], name="Basic_Preprocessing")
+    pipeline = tf.keras.Sequential(
+        [
+            tf.keras.layers.Activation(
+                "linear",
+                name="identity",
+            )
+        ],
+        name="basic_preprocessing",
+    )
 
     return pipeline

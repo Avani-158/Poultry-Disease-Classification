@@ -1,93 +1,76 @@
+
 """
 =========================================================
 Enhanced Preprocessing Pipeline
 ---------------------------------------------------------
 Project : Comparative Analysis of Deep Learning Models
 
-Pipeline
+Pipeline:
+    1. Random Rotation
+    2. Random Horizontal Flip
+    3. Random Zoom
+    4. Random Translation
+    5. Random Brightness
+    6. Random Contrast
 
-Resize
-↓
-
-Rescale
-
-↓
-
-Random Rotation
-
-↓
-
-Random Horizontal Flip
-
-↓
-
-Random Zoom
-
-↓
-
-Random Translation
-
-↓
-
-Random Brightness
-
-↓
-
-Random Contrast
+Image resizing is handled by dataset_builder.py.
+Architecture-specific normalization is handled separately.
 =========================================================
 """
 
 import tensorflow as tf
 
-from config import IMAGE_SIZE
-
 
 def get_preprocessing_pipeline():
     """
-    Returns the preprocessing pipeline
-    for the Enhanced experiment.
+    Return the enhanced preprocessing pipeline.
+
+    Random augmentation is active only when the pipeline
+    is called with training=True.
+
+    Input:
+        Resized RGB images with pixel values in [0, 255].
+
+    Returns:
+        tf.keras.Sequential: Enhanced preprocessing pipeline.
     """
 
-    pipeline = tf.keras.Sequential([
+    pipeline = tf.keras.Sequential(
+        [
+            tf.keras.layers.RandomRotation(
+                factor=0.05,
+                name="random_rotation",
+            ),
 
-        # Resize
-        tf.keras.layers.Resizing(
-            IMAGE_SIZE[0],
-            IMAGE_SIZE[1]
-        ),
+            tf.keras.layers.RandomFlip(
+                mode="horizontal",
+                name="random_horizontal_flip",
+            ),
 
-        # Normalize
-        tf.keras.layers.Rescaling(
-            1.0 / 255
-        ),
+            tf.keras.layers.RandomZoom(
+                height_factor=0.10,
+                width_factor=0.10,
+                name="random_zoom",
+            ),
 
-        # Data Augmentation
-        tf.keras.layers.RandomRotation(
-            factor=0.05
-        ),
+            tf.keras.layers.RandomTranslation(
+                height_factor=0.05,
+                width_factor=0.05,
+                name="random_translation",
+            ),
 
-        tf.keras.layers.RandomFlip(
-            mode="horizontal"
-        ),
+            tf.keras.layers.RandomBrightness(
+                factor=0.10,
+                value_range=(0, 255),
+                name="random_brightness",
+            ),
 
-        tf.keras.layers.RandomZoom(
-            height_factor=0.10,
-            width_factor=0.10
-        ),
-
-        tf.keras.layers.RandomTranslation(
-            height_factor=0.05,
-            width_factor=0.05
-        ),
-
-        tf.keras.layers.RandomBrightness(
-            factor=0.10
-        ),
-
-        tf.keras.layers.RandomContrast(
-            factor=0.10
-        )
-
-    ], name="Enhanced_Preprocessing")
+            tf.keras.layers.RandomContrast(
+                factor=0.10,
+                name="random_contrast",
+            ),
+        ],
+        name="enhanced_preprocessing",
+    )
 
     return pipeline

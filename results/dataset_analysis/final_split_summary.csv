@@ -1,0 +1,13 @@
+split,class_name,source_families,components,files_in_source_families
+test,Coccidiosis,361,349,18772
+test,Healthy,360,357,19080
+test,New Castle Disease,84,84,18816
+test,Salmonella,397,368,19453
+train,Coccidiosis,1720,1629,89440
+train,Healthy,1670,1663,88510
+train,New Castle Disease,392,391,87808
+train,Salmonella,1832,1714,89768
+validation,Coccidiosis,377,349,19604
+validation,Healthy,359,356,19027
+validation,New Castle Disease,85,84,19040
+validation,Salmonella,392,367,19208

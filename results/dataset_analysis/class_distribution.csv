@@ -1,0 +1,5 @@
+Class,Train,Validation,Test,Total
+Coccidiosis,100000,10000,18752,128752
+Healthy,100000,10000,17412,127412
+New Castle Disease,100000,10000,15888,125888
+Salmonella,100000,10000,18625,128625

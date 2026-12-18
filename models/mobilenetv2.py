@@ -1,41 +1,75 @@
+
 """
 =========================================================
 MobileNetV2
 Transfer Learning
 =========================================================
+
+Uses ImageNet-pretrained MobileNetV2 as a frozen feature
+extractor with a custom classification head.
 """
 
 import tensorflow as tf
 
+from config import IMAGE_SIZE, CHANNELS
+
 
 def build_model(num_classes):
+    """
+    Build a MobileNetV2 transfer-learning classifier.
+
+    Args:
+        num_classes (int): Number of target classes.
+
+    Returns:
+        tf.keras.Model: MobileNetV2 classification model.
+    """
+
+    if not isinstance(num_classes, int) or isinstance(num_classes, bool):
+        raise TypeError("num_classes must be an integer.")
+
+    if num_classes <= 0:
+        raise ValueError("num_classes must be greater than zero.")
+
+    input_shape = (*IMAGE_SIZE, CHANNELS)
 
     base_model = tf.keras.applications.MobileNetV2(
         include_top=False,
         weights="imagenet",
-        input_shape=(224, 224, 3)
+        input_shape=input_shape
     )
 
+    # Freeze ImageNet-pretrained feature extractor.
     base_model.trainable = False
 
-    inputs = tf.keras.Input(shape=(224, 224, 3))
+    inputs = tf.keras.Input(
+        shape=input_shape,
+        name="input_image"
+    )
 
+    # Keep pretrained BatchNormalization layers in inference mode.
     x = base_model(inputs, training=False)
 
-    x = tf.keras.layers.GlobalAveragePooling2D()(x)
+    x = tf.keras.layers.GlobalAveragePooling2D(
+        name="global_average_pooling"
+    )(x)
 
-    x = tf.keras.layers.Dropout(0.3)(x)
+    x = tf.keras.layers.Dropout(
+        0.3,
+        name="classifier_dropout"
+    )(x)
 
     outputs = tf.keras.layers.Dense(
-    num_classes,
-    activation="softmax",
-    dtype="float32"
-)(x)
+        num_classes,
+        activation="softmax",
+        dtype="float32",
+        name="predictions"
+    )(x)
 
     model = tf.keras.Model(
-        inputs,
-        outputs,
-        name="MobileNetV2"
+        inputs=inputs,
+        outputs=outputs,
+        name="mobilenetv2_transfer"
     )
 
     return model

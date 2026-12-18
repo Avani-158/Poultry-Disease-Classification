@@ -1,0 +1,39 @@
+component_id,class_name,source_id,original_path,file_count_x,previous_proposed_split,component_status,source_family_count,classes,file_count_y
+COMP_00146,Coccidiosis,cocci.1128.jpg,dataset/original/data/data/test/Coccidiosis/cocci.1128.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.125.jpg,dataset/original/data/data/train/Coccidiosis/cocci.125.jpg,52,validation,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.1299.jpg,dataset/original/data/data/train/Coccidiosis/cocci.1299.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.130.jpg,dataset/original/data/data/train/Coccidiosis/cocci.130.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.132.jpg,dataset/original/data/data/train/Coccidiosis/cocci.132.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.1497.jpg,dataset/original/data/data/train/Coccidiosis/cocci.1497.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.665.jpg,dataset/original/data/data/train/Coccidiosis/cocci.665.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Coccidiosis,cocci.770.jpg,dataset/original/data/data/train/Coccidiosis/cocci.770.jpg,52,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Healthy,healthy.663.jpg,dataset/original/data/data/train/Healthy/healthy.663.jpg,53,test,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Healthy,healthy.897.jpg,dataset/original/data/data/val/Healthy/healthy.897.jpg,53,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,New Castle Disease,ncd.32.jpg,dataset/original/data/data/train/New Castle Disease/ncd.32.jpg,224,train,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_00146,Salmonella,salmo.1469.jpg,dataset/original/data/data/test/Salmonella/salmo.1469.jpg,49,validation,LABEL_CONFLICT_QUARANTINE,12,Coccidiosis | Healthy | New Castle Disease | Salmonella,795
+COMP_01988,Coccidiosis,pcrcocci.118.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.118.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_01988,Healthy,pcrhealthy.108.jpg,dataset/original/data/data/val/Healthy/pcrhealthy.108.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02096,Coccidiosis,pcrcocci.215.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.215.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02096,Healthy,pcrhealthy.183.jpg,dataset/original/data/data/test/Healthy/pcrhealthy.183.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02102,Coccidiosis,pcrcocci.220.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.220.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02102,Healthy,pcrhealthy.188.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.188.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02110,Coccidiosis,pcrcocci.228.jpg,dataset/original/data/data/test/Coccidiosis/pcrcocci.228.jpg,52,test,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02110,Healthy,pcrhealthy.83.jpg,dataset/original/data/data/test/Healthy/pcrhealthy.83.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02150,Coccidiosis,pcrcocci.264.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.264.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02150,Healthy,pcrhealthy.234.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.234.jpg,53,test,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02226,Coccidiosis,pcrcocci.332.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.332.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02226,Healthy,pcrhealthy.308.jpg,dataset/original/data/data/val/Healthy/pcrhealthy.308.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02244,Coccidiosis,pcrcocci.349.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.349.jpg,52,validation,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02244,Healthy,pcrhealthy.317.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.317.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02246,Coccidiosis,pcrcocci.350.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.350.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02246,Healthy,pcrhealthy.324.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.324.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02248,Coccidiosis,pcrcocci.352.jpg,dataset/original/data/data/val/Coccidiosis/pcrcocci.352.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02248,Healthy,pcrhealthy.328.jpg,dataset/original/data/data/test/Healthy/pcrhealthy.328.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02293,Coccidiosis,pcrcocci.58.jpg,dataset/original/data/data/train/Coccidiosis/pcrcocci.58.jpg,52,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_02293,Healthy,pcrhealthy.47.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.47.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Coccidiosis | Healthy,105
+COMP_04450,Healthy,pcrhealthy.152.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.152.jpg,53,train,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102
+COMP_04450,Salmonella,pcrsalmo.150.jpg,dataset/original/data/data/train/Salmonella/pcrsalmo.150.jpg,49,train,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102
+COMP_04451,Healthy,pcrhealthy.153.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.153.jpg,53,test,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102
+COMP_04451,Salmonella,pcrsalmo.332.jpg,dataset/original/data/data/train/Salmonella/pcrsalmo.332.jpg,49,train,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102
+COMP_04612,Healthy,pcrhealthy.306.jpg,dataset/original/data/data/train/Healthy/pcrhealthy.306.jpg,53,validation,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102
+COMP_04612,Salmonella,pcrsalmo.202.jpg,dataset/original/data/data/test/Salmonella/pcrsalmo.202.jpg,49,validation,LABEL_CONFLICT_QUARANTINE,2,Healthy | Salmonella,102

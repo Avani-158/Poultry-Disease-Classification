@@ -1,0 +1,8 @@
+{
+    "version": 1,
+    "last_completed_epoch": 2,
+    "best_metric": null,
+    "early_stopping_wait": 0,
+    "reduce_lr_wait": 0,
+    "reduce_lr_cooldown_counter": 0
+}
