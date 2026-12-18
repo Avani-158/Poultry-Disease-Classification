@@ -1,16 +1,49 @@
+
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Virtual Environment
+# Virtual environments
 .venv/
+venv/
+env/
+ENV/
 
-# Dataset
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Dataset files
 dataset/
 
-# VS Code
+# Generated model artifacts
+saved_models/
+checkpoints/
+*.keras
+*.weights.h5
+
+# Generated experiment outputs
+results/experiments/
+results/experiment_metadata/
+results/logs/
+results/figures/
+results/reports/
+
+# TensorBoard
+logs/
+tensorboard/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
 .vscode/
 
-# OS Files
+# Operating system
 .DS_Store
 Thumbs.db
