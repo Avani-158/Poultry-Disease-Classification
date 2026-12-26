@@ -15,13 +15,18 @@ Evaluates trained models using:
 
 Saves run-specific evaluation results for comparison
 across all model/preprocessing experiments.
+
+Inference timing measures model execution only. Dataset
+decoding and preprocessing are excluded.
 """
 
 import csv
 import json
 import math
+import os
 import re
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -50,7 +55,7 @@ def _validate_run_id(run_id):
     run_id = run_id.strip()
 
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", run_id):
-        raise ValueError(f"Invalid run ID: {run_id!r}")
+        raise ValueError(f"Invalid run_id: {run_id!r}")
 
     return run_id
 
@@ -122,16 +127,12 @@ def _validate_predictions(predictions, batch_size, num_classes):
 
     predictions = np.asarray(predictions)
 
-    if predictions.ndim != 2:
-        raise ValueError(
-            "Model predictions must have shape "
-            "(batch_size, num_classes)."
-        )
+    expected_shape = (batch_size, num_classes)
 
-    if predictions.shape != (batch_size, num_classes):
+    if predictions.shape != expected_shape:
         raise ValueError(
             f"Unexpected prediction shape: {predictions.shape}. "
-            f"Expected ({batch_size}, {num_classes})."
+            f"Expected {expected_shape}."
         )
 
     if not np.all(np.isfinite(predictions)):
@@ -140,6 +141,85 @@ def _validate_predictions(predictions, batch_size, num_classes):
         )
 
     return predictions
+
+
+# =====================================================
+# Atomic File Writing
+# =====================================================
+
+def _atomic_json_write(file_path, data):
+    """Write JSON atomically and reject NaN/infinite values."""
+
+    file_path = Path(file_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    temporary_path = file_path.with_suffix(
+        file_path.suffix + ".tmp"
+    )
+
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(
+            data,
+            file,
+            indent=4,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        file.flush()
+        os.fsync(file.fileno())
+
+    os.replace(temporary_path, file_path)
+
+
+def _atomic_text_write(file_path, content):
+    """Write text atomically."""
+
+    file_path = Path(file_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    temporary_path = file_path.with_suffix(
+        file_path.suffix + ".tmp"
+    )
+
+    with temporary_path.open("w", encoding="utf-8") as file:
+        file.write(content)
+        file.flush()
+        os.fsync(file.fileno())
+
+    os.replace(temporary_path, file_path)
+
+
+def _save_confusion_matrix(file_path, cm, class_names):
+    """Save confusion matrix as CSV atomically."""
+
+    file_path = Path(file_path)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    temporary_path = file_path.with_suffix(
+        file_path.suffix + ".tmp"
+    )
+
+    with temporary_path.open(
+        "w",
+        newline="",
+        encoding="utf-8",
+    ) as file:
+
+        writer = csv.writer(file)
+
+        writer.writerow(
+            ["Actual / Predicted"] + class_names
+        )
+
+        for class_name, row in zip(class_names, cm):
+            writer.writerow(
+                [class_name] + row.tolist()
+            )
+
+        file.flush()
+        os.fsync(file.fileno())
+
+    os.replace(temporary_path, file_path)
 
 
 # =====================================================
@@ -157,34 +237,11 @@ def evaluate_model(
     """
     Evaluate a trained model on the independent test dataset.
 
-    The caller is responsible for supplying the selected
-    best-validation model checkpoint.
-
-    Args:
-        model:
-            Trained Keras model.
-
-        test_ds:
-            Test TensorFlow dataset.
-
-        class_names:
-            Ordered list of class names.
-
-        model_name:
-            Model architecture name.
-
-        preprocessing_name:
-            Preprocessing pipeline name.
-
-        run_id:
-            Unique experiment run identifier.
+    The caller must supply the selected best-validation checkpoint.
 
     Returns:
-        metrics:
-            Dictionary containing evaluation metrics.
-
-        cm:
-            Confusion matrix as a NumPy array.
+        metrics: Dictionary containing evaluation metrics.
+        cm: Confusion matrix as a NumPy array.
     """
 
     # -------------------------------------------------
@@ -223,19 +280,22 @@ def evaluate_model(
     # Warm-up
     # -------------------------------------------------
 
-    # Warm-up is excluded from inference-time measurements.
-    # A fresh iterator is used for the actual evaluation.
+    # Warm-up is excluded from measured inference time.
+    # A fresh iterator is used for actual evaluation.
 
     try:
         first_batch = next(iter(test_ds))
-    except StopIteration:
-        raise ValueError("The test dataset is empty.")
+    except StopIteration as exc:
+        raise ValueError("The test dataset is empty.") from exc
 
     warmup_images, _ = first_batch
 
-    warmup_output = model(warmup_images, training=False)
+    warmup_output = model(
+        warmup_images,
+        training=False,
+    )
 
-    # Synchronize execution before measuring inference.
+    # Synchronize TensorFlow execution.
     _ = warmup_output.numpy()
 
     del warmup_output
@@ -243,19 +303,33 @@ def evaluate_model(
     del first_batch
 
     # -------------------------------------------------
-    # Model inference
+    # Model Inference
     # -------------------------------------------------
 
     for images, labels in test_ds:
 
-        true_classes = labels.numpy().reshape(-1)
+        true_classes = np.asarray(
+            labels.numpy()
+        ).reshape(-1)
 
         if true_classes.size == 0:
             continue
 
+        if (
+            np.any(true_classes < 0)
+            or np.any(true_classes >= num_classes)
+        ):
+            raise ValueError(
+                "Test labels contain values outside "
+                "the expected class range."
+            )
+
         start_time = time.perf_counter()
 
-        predictions = model(images, training=False)
+        predictions = model(
+            images,
+            training=False,
+        )
 
         # Synchronize asynchronous TensorFlow execution.
         predictions = predictions.numpy()
@@ -265,7 +339,9 @@ def evaluate_model(
         batch_time = end_time - start_time
 
         if not math.isfinite(batch_time) or batch_time < 0:
-            raise RuntimeError("Invalid inference timing measurement.")
+            raise RuntimeError(
+                "Invalid inference timing measurement."
+            )
 
         predictions = _validate_predictions(
             predictions,
@@ -273,28 +349,31 @@ def evaluate_model(
             num_classes=num_classes,
         )
 
-        predicted_classes = np.argmax(predictions, axis=1)
+        predicted_classes = np.argmax(
+            predictions,
+            axis=1,
+        )
 
-        if np.any(true_classes < 0) or np.any(
-            true_classes >= num_classes
-        ):
-            raise ValueError(
-                "Test labels contain values outside the expected class range."
-            )
+        y_true.extend(
+            true_classes.astype(np.int64).tolist()
+        )
 
-        y_true.extend(true_classes.tolist())
-        y_pred.extend(predicted_classes.tolist())
+        y_pred.extend(
+            predicted_classes.astype(np.int64).tolist()
+        )
 
         total_samples += len(true_classes)
         total_inference_time += batch_time
         batch_count += 1
 
     # -------------------------------------------------
-    # Validate collected predictions
+    # Validate Collected Predictions
     # -------------------------------------------------
 
-    if total_samples == 0:
-        raise ValueError("No test samples were evaluated.")
+    if total_samples == 0 or batch_count == 0:
+        raise ValueError(
+            "No test samples were evaluated."
+        )
 
     y_true = np.asarray(y_true, dtype=np.int64)
     y_pred = np.asarray(y_pred, dtype=np.int64)
@@ -304,15 +383,28 @@ def evaluate_model(
             "Collected prediction count does not match label count."
         )
 
+    # Require every configured class to be represented.
+    observed_classes = set(
+        np.unique(y_true).tolist()
+    )
+
+    if observed_classes != set(range(num_classes)):
+        raise ValueError(
+            "The test set does not contain every configured class. "
+            f"Observed class indices: {sorted(observed_classes)}."
+        )
+
     # -------------------------------------------------
-    # Classification metrics
+    # Classification Metrics
     # -------------------------------------------------
 
     labels = list(range(num_classes))
 
-    accuracy = accuracy_score(y_true, y_pred)
+    accuracy = accuracy_score(
+        y_true,
+        y_pred,
+    )
 
-    # Macro metrics: every class receives equal weight.
     macro_precision = precision_score(
         y_true,
         y_pred,
@@ -337,7 +429,6 @@ def evaluate_model(
         zero_division=0,
     )
 
-    # Weighted metrics: classes are weighted by support.
     weighted_precision = precision_score(
         y_true,
         y_pred,
@@ -363,7 +454,7 @@ def evaluate_model(
     )
 
     # -------------------------------------------------
-    # Confusion matrix
+    # Confusion Matrix
     # -------------------------------------------------
 
     cm = confusion_matrix(
@@ -373,7 +464,7 @@ def evaluate_model(
     )
 
     # -------------------------------------------------
-    # Detailed classification report
+    # Detailed Classification Report
     # -------------------------------------------------
 
     report = classification_report(
@@ -395,7 +486,7 @@ def evaluate_model(
     )
 
     # -------------------------------------------------
-    # Inference performance
+    # Inference Performance
     # -------------------------------------------------
 
     average_batch_latency = (
@@ -413,7 +504,7 @@ def evaluate_model(
     )
 
     # -------------------------------------------------
-    # Compile metrics
+    # Compile Metrics
     # -------------------------------------------------
 
     metrics = {
@@ -452,11 +543,24 @@ def evaluate_model(
         ),
     }
 
+    # Reject non-finite floating-point metrics.
+    for metric_name, value in metrics.items():
+
+        if (
+            isinstance(value, float)
+            and not math.isfinite(value)
+        ):
+            raise ValueError(
+                f"Metric {metric_name} is not finite: {value}"
+            )
+
     # -------------------------------------------------
-    # Save run-specific results
+    # Save Run-Specific Results
     # -------------------------------------------------
 
-    experiment_name = f"{model_name}_{preprocessing_name}"
+    experiment_name = (
+        f"{model_name}_{preprocessing_name}"
+    )
 
     result_folder = (
         config.RESULTS_DIR
@@ -471,46 +575,29 @@ def evaluate_model(
         exist_ok=True,
     )
 
-    # Save numerical metrics.
-    with open(
+    _atomic_json_write(
         result_folder / "metrics.json",
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(metrics, file, indent=4)
+        metrics,
+    )
 
-    # Save detailed classification report.
-    with open(
+    _atomic_text_write(
         result_folder / "classification_report.txt",
-        "w",
-        encoding="utf-8",
-    ) as file:
-        file.write(report)
+        report,
+    )
 
-    # Save detailed classification report as JSON.
-    with open(
+    _atomic_json_write(
         result_folder / "classification_report.json",
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(report_dict, file, indent=4)
+        report_dict,
+    )
 
-    # Save confusion matrix as CSV.
-    with open(
+    _save_confusion_matrix(
         result_folder / "confusion_matrix.csv",
-        "w",
-        newline="",
-        encoding="utf-8",
-    ) as file:
-        writer = csv.writer(file)
-
-        writer.writerow(["Actual / Predicted"] + class_names)
-
-        for class_name, row in zip(class_names, cm):
-            writer.writerow([class_name] + row.tolist())
+        cm,
+        class_names,
+    )
 
     # -------------------------------------------------
-    # Display results
+    # Display Results
     # -------------------------------------------------
 
     print("\nClassification Report:\n")
@@ -519,14 +606,13 @@ def evaluate_model(
     print("\nEvaluation Metrics:")
 
     for metric_name, value in metrics.items():
-        if isinstance(value, float):
-            print(f"{metric_name}: {value:.6f}")
-        else:
-            print(f"{metric_name}: {value}")
+        print(f"{metric_name}: {value}")
 
     print("\nConfusion Matrix:")
     print(cm)
 
-    print(f"\nResults saved to: {result_folder}")
+    print(
+        f"\nResults saved to: {result_folder}"
+    )
 
     return metrics, cm

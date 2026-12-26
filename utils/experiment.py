@@ -5,20 +5,27 @@ Experiment Runner
 =========================================================
 
 Project : Comparative Analysis of Deep Learning Models
-Purpose : Coordinate dataset loading, model training,
-          checkpoint selection, evaluation and visualization.
+
+Purpose:
+    Coordinate dataset loading, model training,
+    checkpoint selection, evaluation and visualization.
 
 Features:
     - Unique run identification.
     - Fresh and guarded resume execution.
     - Persistent experiment configuration.
+    - Dataset manifest fingerprint validation.
     - Run status and failure tracking.
     - Stage-aware experiment recovery.
     - Evaluation using the best saved checkpoint.
     - Run-specific evaluation and visualization artifacts.
+    - Atomic metadata and metrics persistence.
 """
 
+import hashlib
 import json
+import math
+import os
 import re
 import time
 
@@ -54,7 +61,9 @@ def _validate_run_settings(run_id, resume):
     """Validate experiment run identity and execution mode."""
 
     if not isinstance(run_id, str) or not run_id.strip():
-        raise ValueError("run_id must be a non-empty string.")
+        raise ValueError(
+            "run_id must be a non-empty string."
+        )
 
     run_id = run_id.strip()
 
@@ -62,35 +71,123 @@ def _validate_run_settings(run_id, resume):
         r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}",
         run_id,
     ):
-        raise ValueError("Invalid run_id format.")
+        raise ValueError(
+            "Invalid run_id format."
+        )
 
     if not isinstance(resume, bool):
-        raise TypeError("resume must be a boolean.")
+        raise TypeError(
+            "resume must be a boolean."
+        )
 
     return run_id
 
 
-def _validate_experiment_names(model_name, preprocessing_name):
+def _validate_experiment_names(
+    model_name,
+    preprocessing_name,
+):
     """Validate model and preprocessing identifiers."""
 
     if not isinstance(model_name, str):
-        raise TypeError("model_name must be a string.")
+        raise TypeError(
+            "model_name must be a string."
+        )
 
     if not isinstance(preprocessing_name, str):
-        raise TypeError("preprocessing_name must be a string.")
+        raise TypeError(
+            "preprocessing_name must be a string."
+        )
 
     model_name = model_name.strip().lower()
     preprocessing_name = preprocessing_name.strip().lower()
 
     if model_name not in config.MODEL_NAMES:
-        raise ValueError(f"Unknown model: {model_name!r}")
+        raise ValueError(
+            f"Unknown model: {model_name!r}"
+        )
 
     if preprocessing_name not in config.PREPROCESSING_NAMES:
         raise ValueError(
-            f"Unknown preprocessing pipeline: {preprocessing_name!r}"
+            "Unknown preprocessing pipeline: "
+            f"{preprocessing_name!r}"
         )
 
     return model_name, preprocessing_name
+
+
+# =====================================================
+# Dataset Manifest Fingerprints
+# =====================================================
+
+def _get_manifest_paths():
+    """
+    Return the finalized manifest paths used by dataset_builder.py.
+
+    These are the same manifest filenames used by the
+    current project dataset pipeline.
+    """
+
+    project_root = Path(__file__).resolve().parents[1]
+
+    manifest_directory = (
+        project_root
+        / "results"
+        / "dataset_analysis"
+    )
+
+    return {
+        "train": (
+            manifest_directory
+            / "final_train_manifest.csv"
+        ),
+        "validation": (
+            manifest_directory
+            / "final_validation_manifest.csv"
+        ),
+        "test": (
+            manifest_directory
+            / "final_test_manifest.csv"
+        ),
+    }
+
+
+def _get_manifest_fingerprints():
+    """
+    Calculate SHA-256 fingerprints of all three manifests.
+
+    This detects changes to manifest contents between the
+    original run and a later resume attempt.
+
+    Note:
+        This hashes the manifest files, not the image files
+        referenced inside those manifests.
+    """
+
+    manifest_paths = _get_manifest_paths()
+    fingerprints = {}
+
+    for split_name, manifest_path in manifest_paths.items():
+
+        if not manifest_path.is_file():
+            raise FileNotFoundError(
+                f"Required {split_name} manifest is missing: "
+                f"{manifest_path}"
+            )
+
+        digest = hashlib.sha256()
+
+        with manifest_path.open("rb") as file:
+
+            for chunk in iter(
+                lambda: file.read(1024 * 1024),
+                b"",
+            ):
+                digest.update(chunk)
+
+        fingerprints[split_name] = digest.hexdigest()
+
+    return fingerprints
 
 
 # =====================================================
@@ -104,7 +201,9 @@ def _get_run_metadata_directory(
 ):
     """Return the metadata directory for one experiment run."""
 
-    experiment_name = f"{model_name}_{preprocessing_name}"
+    experiment_name = (
+        f"{model_name}_{preprocessing_name}"
+    )
 
     return (
         config.RESULTS_DIR
@@ -121,7 +220,8 @@ def _get_run_configuration(
     """
     Build the configuration identity used to protect resume operations.
 
-    Only stable, relevant experiment settings are included.
+    Manifest fingerprints ensure that a resumed experiment
+    uses the same train, validation and test split definitions.
     """
 
     return {
@@ -136,6 +236,7 @@ def _get_run_configuration(
         "class_names": list(config.CLASS_NAMES),
         "num_classes": int(config.NUM_CLASSES),
         "dataset_root": str(config.DATASET_ROOT),
+        "manifest_sha256": _get_manifest_fingerprints(),
     }
 
 
@@ -143,13 +244,20 @@ def _write_json_atomically(file_path, data):
     """Write JSON through a temporary file to avoid partial metadata."""
 
     file_path = Path(file_path)
-    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
     temporary_path = file_path.with_suffix(
         file_path.suffix + ".tmp"
     )
 
-    with temporary_path.open("w", encoding="utf-8") as file:
+    with temporary_path.open(
+        "w",
+        encoding="utf-8",
+    ) as file:
+
         json.dump(
             data,
             file,
@@ -158,7 +266,13 @@ def _write_json_atomically(file_path, data):
             allow_nan=False,
         )
 
-    temporary_path.replace(file_path)
+        file.flush()
+        os.fsync(file.fileno())
+
+    os.replace(
+        temporary_path,
+        file_path,
+    )
 
 
 def _read_json(file_path):
@@ -171,7 +285,11 @@ def _read_json(file_path):
             f"Required metadata file does not exist: {file_path}"
         )
 
-    with file_path.open("r", encoding="utf-8") as file:
+    with file_path.open(
+        "r",
+        encoding="utf-8",
+    ) as file:
+
         data = json.load(file)
 
     if not isinstance(data, dict):
@@ -200,8 +318,13 @@ def _prepare_run_metadata(
         run_id,
     )
 
-    configuration_path = metadata_dir / "configuration.json"
-    status_path = metadata_dir / "status.json"
+    configuration_path = (
+        metadata_dir / "configuration.json"
+    )
+
+    status_path = (
+        metadata_dir / "status.json"
+    )
 
     current_configuration = _get_run_configuration(
         model_name,
@@ -209,19 +332,26 @@ def _prepare_run_metadata(
     )
 
     if resume:
+
         if not metadata_dir.is_dir():
             raise FileNotFoundError(
                 "Cannot resume: run metadata directory does not exist."
             )
 
-        saved_configuration = _read_json(configuration_path)
-        saved_status = _read_json(status_path)
+        saved_configuration = _read_json(
+            configuration_path
+        )
+
+        saved_status = _read_json(
+            status_path
+        )
 
         if saved_configuration != current_configuration:
             raise ValueError(
                 "Resume configuration mismatch. "
-                "Model, preprocessing, seed, dataset path or training "
-                "configuration differs from the original run."
+                "Model, preprocessing, seed, dataset path, "
+                "manifest contents or training configuration "
+                "differs from the original run."
             )
 
         if saved_status.get("status") == "completed":
@@ -233,16 +363,23 @@ def _prepare_run_metadata(
 
     if metadata_dir.exists():
         raise FileExistsError(
-            "Run metadata already exists. Use a new run ID or "
-            "explicitly resume the existing run."
+            "Run metadata already exists. Use a new run ID "
+            "or explicitly resume the existing run."
         )
 
-    metadata_dir.mkdir(parents=True, exist_ok=False)
+    metadata_dir.mkdir(
+        parents=True,
+        exist_ok=False,
+    )
 
     _write_json_atomically(
         configuration_path,
         current_configuration,
     )
+
+    now = datetime.now(
+        timezone.utc
+    ).isoformat()
 
     initial_status = {
         "run_id": run_id,
@@ -250,8 +387,8 @@ def _prepare_run_metadata(
         "preprocessing": preprocessing_name,
         "status": "initialized",
         "current_stage": "initialization",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": now,
+        "updated_at": now,
         "completed_at": None,
         "error": None,
     }
@@ -264,7 +401,11 @@ def _prepare_run_metadata(
     return metadata_dir, initial_status
 
 
-def _update_run_status(metadata_dir, status_data, **updates):
+def _update_run_status(
+    metadata_dir,
+    status_data,
+    **updates,
+):
     """Update and persist the current run status."""
 
     status_data.update(updates)
@@ -280,6 +421,58 @@ def _update_run_status(metadata_dir, status_data, **updates):
 
 
 # =====================================================
+# Metrics Persistence
+# =====================================================
+
+def _persist_final_metrics(
+    model_name,
+    preprocessing_name,
+    run_id,
+    metrics,
+):
+    """
+    Persist the complete metrics dictionary atomically.
+
+    This second write is required because evaluate_model()
+    initially saves classification metrics before the
+    experiment runner adds execution timing information.
+    """
+
+    metrics_path = (
+        config.RESULTS_DIR
+        / "experiments"
+        / f"{model_name}_{preprocessing_name}"
+        / run_id
+        / "evaluation"
+        / "metrics.json"
+    )
+
+    _write_json_atomically(
+        metrics_path,
+        metrics,
+    )
+
+    return metrics_path
+
+
+def _validate_stored_training_time(value):
+    """Validate a persisted training duration."""
+
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise ValueError(
+            "Stored training time must be a finite, "
+            "non-negative number."
+        )
+
+    return float(value)
+
+
+# =====================================================
 # Checkpoint Management
 # =====================================================
 
@@ -290,7 +483,9 @@ def _get_best_checkpoint_path(
 ):
     """Return the expected best-model checkpoint path."""
 
-    experiment_name = f"{model_name}_{preprocessing_name}"
+    experiment_name = (
+        f"{model_name}_{preprocessing_name}"
+    )
 
     return (
         config.RESULTS_DIR
@@ -313,10 +508,12 @@ def _load_best_checkpoint(checkpoint_path):
             f"Expected: {checkpoint_path}"
         )
 
-    print(f"Loading best checkpoint: {checkpoint_path}")
+    print(
+        f"Loading best checkpoint: {checkpoint_path}"
+    )
 
-    # Compilation is unnecessary because this model is used for
-    # inference and evaluation only.
+    # Compilation is unnecessary because this model is
+    # used for inference and evaluation only.
     best_model = tf.keras.models.load_model(
         checkpoint_path,
         compile=False,
@@ -375,11 +572,16 @@ def run_experiment(
         dict: Evaluation metrics and execution times.
     """
 
-    run_id = _validate_run_settings(run_id, resume)
+    run_id = _validate_run_settings(
+        run_id,
+        resume,
+    )
 
-    model_name, preprocessing_name = _validate_experiment_names(
-        model_name,
-        preprocessing_name,
+    model_name, preprocessing_name = (
+        _validate_experiment_names(
+            model_name,
+            preprocessing_name,
+        )
     )
 
     experiment_start = time.perf_counter()
@@ -391,7 +593,9 @@ def run_experiment(
     print(f"Model          : {model_name}")
     print(f"Preprocessing  : {preprocessing_name}")
     print(f"Run ID         : {run_id}")
-    print(f"Execution mode : {'RESUME' if resume else 'FRESH'}")
+    print(
+        f"Execution mode : {'RESUME' if resume else 'FRESH'}"
+    )
 
     metadata_dir = None
     status_data = None
@@ -447,9 +651,7 @@ def run_experiment(
             resume and saved_stage == "training"
         )
 
-        # For post-training recovery, preserve the saved stage
-        # while loading datasets. If loading fails, the next
-        # recovery attempt will still know training is complete.
+        # Preserve the post-training stage while loading data.
         if training_required:
 
             _update_run_status(
@@ -482,7 +684,9 @@ def run_experiment(
             model_name=model_name,
         )
 
-        dataset_time = time.perf_counter() - dataset_start
+        dataset_time = (
+            time.perf_counter() - dataset_start
+        )
 
         if not class_names:
             raise ValueError(
@@ -492,10 +696,12 @@ def run_experiment(
         if list(class_names) != list(config.CLASS_NAMES):
             raise ValueError(
                 "Dataset class order does not match config.CLASS_NAMES. "
-                f"Expected {config.CLASS_NAMES}, received {class_names}."
+                f"Expected {config.CLASS_NAMES}, "
+                f"received {class_names}."
             )
 
         print(f"Classes: {class_names}")
+
         print(
             f"Dataset loading time: {dataset_time:.2f} seconds"
         )
@@ -529,6 +735,14 @@ def run_experiment(
             training_time = (
                 time.perf_counter() - training_start
             )
+
+            if (
+                not math.isfinite(training_time)
+                or training_time < 0
+            ):
+                raise RuntimeError(
+                    "Training returned an invalid duration."
+                )
 
             print(
                 f"Training time: {training_time:.2f} seconds"
@@ -568,24 +782,20 @@ def run_experiment(
                 model_name,
             )
 
-            training_time = float(
+            training_time = _validate_stored_training_time(
                 status_data.get(
                     "training_time_seconds",
                     0.0,
                 )
             )
 
-            if training_time < 0:
-                raise ValueError(
-                    "Stored training time cannot be negative."
-                )
-
             print(
                 f"Recovered completed epochs: {len(history.epoch)}"
             )
 
             print(
-                f"Recorded training time: {training_time:.2f} seconds"
+                "Recorded training time: "
+                f"{training_time:.2f} seconds"
             )
 
             # Repeat post-training stages from checkpoint loading.
@@ -647,6 +857,14 @@ def run_experiment(
                 "evaluate_model() did not return a confusion matrix."
             )
 
+        if (
+            not math.isfinite(evaluation_time)
+            or evaluation_time < 0
+        ):
+            raise RuntimeError(
+                "Invalid evaluation duration."
+            )
+
         print(
             f"Evaluation time: {evaluation_time:.2f} seconds"
         )
@@ -684,6 +902,14 @@ def run_experiment(
             time.perf_counter() - visualization_start
         )
 
+        if (
+            not math.isfinite(visualization_time)
+            or visualization_time < 0
+        ):
+            raise RuntimeError(
+                "Invalid visualization duration."
+            )
+
         print(
             f"Visualization time: {visualization_time:.2f} seconds"
         )
@@ -692,7 +918,14 @@ def run_experiment(
         # 6. Record Execution Metrics
         # =================================================
 
-        total_time = time.perf_counter() - experiment_start
+        total_time = (
+            time.perf_counter() - experiment_start
+        )
+
+        if not math.isfinite(total_time) or total_time < 0:
+            raise RuntimeError(
+                "Invalid total experiment duration."
+            )
 
         metrics["run_id"] = run_id
         metrics["model"] = model_name
@@ -728,6 +961,14 @@ def run_experiment(
             checkpoint_path
         )
 
+        # Persist complete metrics, including timing fields.
+        metrics_path = _persist_final_metrics(
+            model_name=model_name,
+            preprocessing_name=preprocessing_name,
+            run_id=run_id,
+            metrics=metrics,
+        )
+
         # =================================================
         # 7. Persist Final Status
         # =================================================
@@ -737,12 +978,31 @@ def run_experiment(
             status_data,
             status="completed",
             current_stage="completed",
-            completed_at=datetime.now(timezone.utc).isoformat(),
+            completed_at=datetime.now(
+                timezone.utc
+            ).isoformat(),
             error=None,
+            dataset_loading_time_seconds=round(
+                dataset_time,
+                3,
+            ),
+            training_time_seconds=round(
+                training_time,
+                3,
+            ),
+            evaluation_time_seconds=round(
+                evaluation_time,
+                3,
+            ),
+            visualization_time_seconds=round(
+                visualization_time,
+                3,
+            ),
             total_experiment_time_seconds=round(
                 total_time,
                 3,
             ),
+            metrics_path=str(metrics_path),
         )
 
         print("\n" + "=" * 70)
@@ -754,6 +1014,7 @@ def run_experiment(
         print(f"Run ID        : {run_id}")
         print(f"Total time    : {total_time:.2f} seconds")
         print(f"Checkpoint    : {checkpoint_path}")
+        print(f"Metrics       : {metrics_path}")
         print(f"Metadata      : {metadata_dir}")
 
         return metrics
@@ -792,7 +1053,7 @@ def run_experiment(
         print(f"Run ID: {run_id}")
 
         print(
-            f"Error : {type(error).__name__}: {error}"
+            f"Error: {type(error).__name__}: {error}"
         )
 
         raise
