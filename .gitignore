@@ -59,6 +59,8 @@ results/experiments/
 results/experiment_metadata/
 results/logs/
 results/benchmark_logs/
+results/basic/
+
 
 # Temporary outputs
 results/tmp/

@@ -1,3 +1,0 @@
-epoch,accuracy,learning_rate,loss,val_accuracy,val_learning_rate,val_loss
-0,0.21875,0.0010000000474974513,1.417051911354065,NA,NA,NA
-1,0.21875,0.0010000000474974513,1.4025590419769287,NA,NA,NA
