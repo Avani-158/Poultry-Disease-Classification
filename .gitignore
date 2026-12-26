@@ -1,49 +1,106 @@
 
-# Python
+# ============================================================
+# PYTHON
+# ============================================================
+
 __pycache__/
 *.py[cod]
 *.pyo
+*.pyd
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
 
-# Virtual environments
+# ============================================================
+# VIRTUAL ENVIRONMENTS
+# ============================================================
+
 .venv/
 venv/
 env/
 ENV/
+.python-env/
 
-# Secrets and local configuration
+# ============================================================
+# SECRETS AND LOCAL CONFIGURATION
+# ============================================================
+
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
-# Dataset files
+# ============================================================
+# DATASETS
+# ============================================================
+
 dataset/
+data/
 
-# Generated model artifacts
+# ============================================================
+# GENERATED MODEL ARTIFACTS
+# ============================================================
+
 saved_models/
 checkpoints/
 *.keras
+*.h5
 *.weights.h5
+*.pb
 
-# Generated experiment outputs
+# ============================================================
+# EXPERIMENT OUTPUTS
+# ============================================================
+
 results/experiments/
 results/experiment_metadata/
 results/logs/
-results/figures/
-results/reports/
+results/benchmark_logs/
 
-# TensorBoard
+# Temporary outputs
+results/tmp/
+results/temp/
+results/debug/
+
+# ============================================================
+# TENSORBOARD
+# ============================================================
+
 logs/
 tensorboard/
 
-# Jupyter
+# ============================================================
+# JUPYTER
+# ============================================================
+
 .ipynb_checkpoints/
 
+# ============================================================
 # IDE
-.vscode/
+# ============================================================
 
-# Operating system
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ============================================================
+# OPERATING SYSTEM
+# ============================================================
+
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# ============================================================
+# TEMPORARY FILES
+# ============================================================
+
+*.tmp
+*.bak
+*.log
+*.out
+*.err
